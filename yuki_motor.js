@@ -2,8 +2,9 @@
 const axios = require('axios');
 
 const GPUS = [
-    'http://127.0.0.1:11434/api/generate',      // RTX 3080
-    'http://192.168.1.34:11434/api/generate'    // RTX 3070
+    // El puerto host.docker.internal es obligatorio para salir del contenedor y hablar con Windows
+    'http://host.docker.internal:11434/api/generate', // RTX 3080 (Local)
+    'http://192.168.1.34:11434/api/generate'          // RTX 3070 (Red LAN)
 ];
 
 let turno = 0;

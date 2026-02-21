@@ -5,18 +5,42 @@
     <title>Yuki Studio - AI Lab</title>
     <style>
         body { background-color: #0d1117; color: #c9d1d9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 20px; }
-        .header { display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #30363d; padding-bottom: 20px; margin-bottom: 30px; }
+        .header { display: flex; align-items: center; gap: 15px; padding-bottom: 20px; }
         .header h1 { margin: 0; color: #58a6ff; font-size: 28px; }
         .header p { margin: 0; color: #8b949e; }
+        .linea-separadora { border-bottom: 1px solid #30363d; margin-bottom: 15px; }
+        
+        /* ESTILOS DE LAS PESTAÑAS (TABS) CON COLORES */
+        .tabs-container { display: flex; gap: 10px; margin-bottom: 30px; flex-wrap: wrap; }
+        .tab-button { 
+            background-color: #161b22; border: 1px solid #30363d; color: #8b949e; 
+            padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; 
+            transition: 0.2s; display: flex; align-items: center; gap: 8px;
+        }
+        .tab-button:hover { background-color: #21262d; }
+        
+        /* Colores específicos para botones activos */
+        .tab-button.active[data-tab="Todas"] { background-color: #1f6feb; color: white; border-color: #58a6ff; }
+        .tab-button.active[data-tab="Crítico"] { background-color: #da3633; color: white; border-color: #f85149; }
+        .tab-button.active[data-tab="Nueva Función"] { background-color: #8957e5; color: white; border-color: #a371f7; }
+        .tab-button.active[data-tab="Rendimiento"] { background-color: #d29922; color: black; border-color: #e3b341; }
+        .tab-button.active[data-tab="UX"] { background-color: #238636; color: white; border-color: #2ea043; }
+        .tab-button.active[data-tab="Deuda Técnica"] { background-color: #30363d; color: white; border-color: #8b949e; }
+
+        .tab-count { background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 10px; font-size: 11px; }
+
+        /* GRID Y TARJETAS */
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(450px, 1fr)); gap: 20px; }
         .card { background-color: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; transition: border-color 0.2s; }
         .card:hover { border-color: #58a6ff; }
         .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
         
-        .badge { color: white; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; background-color: #1f6feb; }
+        /* COLORES DE LAS ETIQUETAS (BADGES) */
+        .badge { color: white; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
         .badge.critico { background-color: #da3633; } 
+        .badge.nueva-funcion { background-color: #8957e5; } 
         .badge.rendimiento { background-color: #d29922; color: #000; } 
-        .badge.deuda { background-color: #1f6feb; } 
+        .badge.deuda-tecnica { background-color: #30363d; } 
         .badge.ux { background-color: #238636; } 
 
         .filename { font-weight: bold; color: #ff7b72; font-family: monospace; font-size: 16px; }
@@ -24,17 +48,13 @@
         
         .estado-bar { display: flex; gap: 8px; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #30363d; }
         .btn-estado { background: #21262d; border: 1px solid #30363d; color: #8b949e; padding: 5px 10px; border-radius: 15px; font-size: 11px; cursor: pointer; transition: 0.2s; font-weight: bold; }
-        .btn-estado:hover { background: #30363d; color: #c9d1d9; }
         
-        .btn-estado.activo[data-estado="pendiente"] { background: #1f6feb; border-color: #58a6ff; color: white; }
-        .btn-estado.activo[data-estado="en proceso"] { background: #d29922; border-color: #e3b341; color: white; }
-        .btn-estado.activo[data-estado="implementado"] { background: #238636; border-color: #2ea043; color: white; }
-        .btn-estado.activo[data-estado="descartado"] { background: #da3633; border-color: #f85149; color: white; }
+        .btn-estado.activo[data-estado="pendiente"] { background: #1f6feb; color: white; }
+        .btn-estado.activo[data-estado="en proceso"] { background: #d29922; color: white; }
+        .btn-estado.activo[data-estado="implementado"] { background: #238636; color: white; }
+        .btn-estado.activo[data-estado="descartado"] { background: #da3633; color: white; }
 
-        .analysis { white-space: pre-wrap; font-size: 14px; line-height: 1.5; color: #b1bac4; max-height: 250px; overflow-y: auto; padding-right: 5px; }
-        .analysis::-webkit-scrollbar { width: 6px; }
-        .analysis::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
-        
+        .analysis { white-space: pre-wrap; font-size: 14px; line-height: 1.5; color: #b1bac4; max-height: 250px; overflow-y: auto; }
         .btn-copy { background-color: #238636; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 15px; transition: 0.2s; }
         .btn-copy:hover { background-color: #2ea043; }
     </style>
@@ -51,45 +71,73 @@
         </div>
     </div>
 
-    <div class="grid" id="muroIdeas">
-        <h3 style="color: #8b949e;">Cargando ideas de la mente de Yuki...</h3>
+    <div class="linea-separadora"></div>
+
+    <div class="tabs-container" id="tabsFiltros">
+        <button class="tab-button active" data-tab="Todas" onclick="filtrarPorTab('Todas', this)">📂 Todas <span class="tab-count" id="count-Todas">0</span></button>
+        <button class="tab-button" data-tab="Crítico" onclick="filtrarPorTab('Crítico', this)">🔴 Crítico <span class="tab-count" id="count-Crítico">0</span></button>
+        <button class="tab-button" data-tab="Nueva Función" onclick="filtrarPorTab('Nueva Función', this)">✨ Nuevas Funciones <span class="tab-count" id="count-Nueva Función">0</span></button>
+        <button class="tab-button" data-tab="Rendimiento" onclick="filtrarPorTab('Rendimiento', this)">⚡ Rendimiento <span class="tab-count" id="count-Rendimiento">0</span></button>
+        <button class="tab-button" data-tab="UX" onclick="filtrarPorTab('UX', this)">🎨 UX <span class="tab-count" id="count-UX">0</span></button>
+        <button class="tab-button" data-tab="Deuda Técnica" onclick="filtrarPorTab('Deuda Técnica', this)">🛠️ Deuda Técnica <span class="tab-count" id="count-Deuda Técnica">0</span></button>
     </div>
 
+    <div class="grid" id="muroIdeas"></div>
+
     <script>
-        let ideasGlobales = []; // ACÁ GUARDAMOS TODO PARA QUE NO SE ROMPA EL HTML
+        let ideasGlobales = [];
+        let filtroActual = 'Todas';
 
         async function cargarIdeas() {
             const res = await fetch('/api/ideas');
             ideasGlobales = await res.json();
+            actualizarContadores();
+            renderizarTarjetas();
+        }
+
+        function actualizarContadores() {
+            const counts = { 'Todas': ideasGlobales.length, 'Crítico': 0, 'Nueva Función': 0, 'Rendimiento': 0, 'UX': 0, 'Deuda Técnica': 0 };
+            ideasGlobales.forEach(idea => {
+                const cat = normalizarCategoria(idea.categoria);
+                if (counts[cat] !== undefined) counts[cat]++;
+            });
+            for (const key in counts) {
+                const el = document.getElementById(`count-${key}`);
+                if (el) el.innerText = counts[key];
+            }
+        }
+
+        function normalizarCategoria(cat) {
+            if (!cat) return 'Deuda Técnica';
+            let c = cat.toLowerCase();
+            if (c.includes('crítico') || c.includes('critico')) return 'Crítico';
+            if (c.includes('función') || c.includes('funcion')) return 'Nueva Función';
+            if (c.includes('rendimiento')) return 'Rendimiento';
+            if (c.includes('ux')) return 'UX';
+            return 'Deuda Técnica';
+        }
+
+        function filtrarPorTab(categoria, btn) {
+            filtroActual = categoria;
+            document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderizarTarjetas();
+        }
+
+        function renderizarTarjetas() {
             const contenedor = document.getElementById('muroIdeas');
             contenedor.innerHTML = '';
-
-            if(ideasGlobales.length === 0) {
-                contenedor.innerHTML = '<p>No hay auditorías registradas todavía.</p>';
-                return;
+            let ideasFiltradas = ideasGlobales;
+            if (filtroActual !== 'Todas') {
+                ideasFiltradas = ideasGlobales.filter(i => normalizarCategoria(i.categoria) === filtroActual);
             }
+            ideasFiltradas.sort((a, b) => b.id - a.id); 
 
-            function obtenerPrioridad(categoria) {
-                if (!categoria) return 4;
-                let catStr = categoria.toLowerCase();
-                if (catStr.includes('crítico') || catStr.includes('critico')) return 1;
-                if (catStr.includes('rendimiento')) return 2;
-                if (catStr.includes('ux')) return 3;
-                return 4; 
-            }
-
-            ideasGlobales.sort((a, b) => obtenerPrioridad(a.categoria) - obtenerPrioridad(b.categoria));
-
-            ideasGlobales.forEach(idea => {
-                let catStr = (idea.categoria || 'Deuda Técnica').toLowerCase();
-                let claseBadge = 'badge';
-                
-                if (catStr.includes('crítico') || catStr.includes('critico')) { claseBadge += ' critico'; } 
-                else if (catStr.includes('rendimiento')) { claseBadge += ' rendimiento'; } 
-                else if (catStr.includes('deuda')) { claseBadge += ' deuda'; } 
-                else if (catStr.includes('ux')) { claseBadge += ' ux'; } 
-                else { claseBadge += ' deuda'; }
-
+            ideasFiltradas.forEach(idea => {
+                const catNorm = normalizarCategoria(idea.categoria);
+                // Mapeo de clase CSS para el badge basado en la categoría normalizada
+                const classMap = { 'Crítico': 'critico', 'Nueva Función': 'nueva-funcion', 'Rendimiento': 'rendimiento', 'UX': 'ux', 'Deuda Técnica': 'deuda-tecnica' };
+                let claseBadge = 'badge ' + classMap[catNorm];
                 let estadoActual = idea.estado || 'pendiente';
 
                 const tarjeta = document.createElement('div');
@@ -98,60 +146,45 @@
                     <div class="card-header">
                         <div>
                             <div class="filename">📄 ${idea.archivo}</div>
-                            <div class="date">🕒 ${idea.fecha} ${!idea.revisado ? '<span style="color:#d29922; font-weight:bold;">(Requiere traducción)</span>' : ''}</div>
+                            <div class="date">🕒 ${idea.fecha}</div>
                         </div>
                         <div class="${claseBadge}">${idea.categoria || 'Deuda Técnica'}</div>
                     </div>
-                    
                     <div class="estado-bar" id="bar-${idea.id}">
                         <button class="btn-estado ${estadoActual === 'pendiente' ? 'activo' : ''}" data-estado="pendiente" onclick="cambiarEstado('${idea.id}', 'pendiente', this)">🔵 Pendiente</button>
                         <button class="btn-estado ${estadoActual === 'en proceso' ? 'activo' : ''}" data-estado="en proceso" onclick="cambiarEstado('${idea.id}', 'en proceso', this)">🟡 En Proceso</button>
                         <button class="btn-estado ${estadoActual === 'implementado' ? 'activo' : ''}" data-estado="implementado" onclick="cambiarEstado('${idea.id}', 'implementado', this)">🟢 Implementado</button>
                         <button class="btn-estado ${estadoActual === 'descartado' ? 'activo' : ''}" data-estado="descartado" onclick="cambiarEstado('${idea.id}', 'descartado', this)">🔴 Descartado</button>
                     </div>
-
                     <div class="analysis">${idea.analisis}</div>
-                    
-                    <button class="btn-copy" onclick="copiarPromptMagico(this, '${idea.id}')">
-                        📋 Copiar Súper-Prompt para Gemini
-                    </button>
+                    <button class="btn-copy" onclick="copiarPromptMagico(this, '${idea.id}')">📋 Copiar Súper-Prompt para Gemini</button>
                 `;
                 contenedor.appendChild(tarjeta);
             });
         }
 
-        async function cambiarEstado(id, nuevoEstado, botonClickeado) {
-            const respuesta = await fetch('/api/ideas/estado', {
+        async function cambiarEstado(id, nuevoEstado, btn) {
+            const res = await fetch('/api/ideas/estado', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: id, nuevoEstado: nuevoEstado })
+                body: JSON.stringify({ id, nuevoEstado })
             });
-
-            if(respuesta.ok) {
-                const barra = document.getElementById('bar-' + id);
-                const botones = barra.querySelectorAll('.btn-estado');
-                botones.forEach(btn => btn.classList.remove('activo'));
-                botonClickeado.classList.add('activo');
-            } else {
-                alert("Error al guardar el estado.");
+            if (res.ok) {
+                const parent = document.getElementById('bar-' + id);
+                parent.querySelectorAll('.btn-estado').forEach(b => b.classList.remove('activo'));
+                btn.classList.add('active');
             }
         }
 
         function copiarPromptMagico(btn, id) {
-            // Buscamos el texto exacto en nuestra memoria global
-            const ideaEncontrada = ideasGlobales.find(i => i.id === id);
-            if(ideaEncontrada) {
-                navigator.clipboard.writeText(ideaEncontrada.analisis);
-                const originalText = btn.innerHTML;
-                btn.innerHTML = '✅ ¡Copiado de forma segura!';
-                btn.style.backgroundColor = '#1f6feb';
-                setTimeout(() => { 
-                    btn.innerHTML = originalText; 
-                    btn.style.backgroundColor = '#238636'; 
-                }, 2000);
+            const idea = ideasGlobales.find(i => i.id === id);
+            if (idea) {
+                navigator.clipboard.writeText(idea.analisis);
+                const old = btn.innerHTML;
+                btn.innerHTML = '✅ Copiado!';
+                setTimeout(() => btn.innerHTML = old, 2000);
             }
         }
-
         cargarIdeas();
     </script>
 </body>
