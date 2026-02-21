@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Yuki Studio - AI Lab</title>
+    <style>
+        body { background-color: #0d1117; color: #c9d1d9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 20px; }
+        .header { display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #30363d; padding-bottom: 20px; margin-bottom: 30px; }
+        .header h1 { margin: 0; color: #58a6ff; font-size: 28px; }
+        .header p { margin: 0; color: #8b949e; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(450px, 1fr)); gap: 20px; }
+        .card { background-color: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; transition: border-color 0.2s; }
+        .card:hover { border-color: #58a6ff; }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        
+        .badge { color: white; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; background-color: #1f6feb; }
+        .badge.critico { background-color: #da3633; } 
+        .badge.rendimiento { background-color: #d29922; color: #000; } 
+        .badge.deuda { background-color: #1f6feb; } 
+        .badge.ux { background-color: #238636; } 
+
+        .filename { font-weight: bold; color: #ff7b72; font-family: monospace; font-size: 16px; }
+        .date { font-size: 12px; color: #8b949e; margin-top: 5px; }
+        
+        .estado-bar { display: flex; gap: 8px; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #30363d; }
+        .btn-estado { background: #21262d; border: 1px solid #30363d; color: #8b949e; padding: 5px 10px; border-radius: 15px; font-size: 11px; cursor: pointer; transition: 0.2s; font-weight: bold; }
+        .btn-estado:hover { background: #30363d; color: #c9d1d9; }
+        
+        .btn-estado.activo[data-estado="pendiente"] { background: #1f6feb; border-color: #58a6ff; color: white; }
+        .btn-estado.activo[data-estado="en proceso"] { background: #d29922; border-color: #e3b341; color: white; }
+        .btn-estado.activo[data-estado="implementado"] { background: #238636; border-color: #2ea043; color: white; }
+        .btn-estado.activo[data-estado="descartado"] { background: #da3633; border-color: #f85149; color: white; }
+
+        .analysis { white-space: pre-wrap; font-size: 14px; line-height: 1.5; color: #b1bac4; max-height: 250px; overflow-y: auto; padding-right: 5px; }
+        .analysis::-webkit-scrollbar { width: 6px; }
+        .analysis::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+        
+        .btn-copy { background-color: #238636; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 15px; transition: 0.2s; }
+        .btn-copy:hover { background-color: #2ea043; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div style="width: 70px; height: 70px; border-radius: 50%; overflow: hidden; flex-shrink: 0; border: 2px solid #30363d; background-color: #161b22; box-shadow: 0 0 10px rgba(88, 166, 255, 0.1);">
+            <img src="/logo_yuki.png" alt="Logo Yuki" style="width: 100%; height: 100%; object-fit: cover; transform: scale(1.15); transform-origin: center 40%; image-rendering: high-quality;">
+        </div>
+        <div>
+            <h1>Yuki Studio</h1>
+            <p>Laboratorio de Arquitectura y Desarrollo Propulsado por RTX Dual-GPU</p>
+        </div>
+    </div>
+
+    <div class="grid" id="muroIdeas">
+        <h3 style="color: #8b949e;">Cargando ideas de la mente de Yuki...</h3>
+    </div>
+
+    <script>
+        let ideasGlobales = []; // ACÁ GUARDAMOS TODO PARA QUE NO SE ROMPA EL HTML
+
+        async function cargarIdeas() {
+            const res = await fetch('/api/ideas');
+            ideasGlobales = await res.json();
+            const contenedor = document.getElementById('muroIdeas');
+            contenedor.innerHTML = '';
+
+            if(ideasGlobales.length === 0) {
+                contenedor.innerHTML = '<p>No hay auditorías registradas todavía.</p>';
+                return;
+            }
+
+            function obtenerPrioridad(categoria) {
+                if (!categoria) return 4;
+                let catStr = categoria.toLowerCase();
+                if (catStr.includes('crítico') || catStr.includes('critico')) return 1;
+                if (catStr.includes('rendimiento')) return 2;
+                if (catStr.includes('ux')) return 3;
+                return 4; 
+            }
+
+            ideasGlobales.sort((a, b) => obtenerPrioridad(a.categoria) - obtenerPrioridad(b.categoria));
+
+            ideasGlobales.forEach(idea => {
+                let catStr = (idea.categoria || 'Deuda Técnica').toLowerCase();
+                let claseBadge = 'badge';
+                
+                if (catStr.includes('crítico') || catStr.includes('critico')) { claseBadge += ' critico'; } 
+                else if (catStr.includes('rendimiento')) { claseBadge += ' rendimiento'; } 
+                else if (catStr.includes('deuda')) { claseBadge += ' deuda'; } 
+                else if (catStr.includes('ux')) { claseBadge += ' ux'; } 
+                else { claseBadge += ' deuda'; }
+
+                let estadoActual = idea.estado || 'pendiente';
+
+                const tarjeta = document.createElement('div');
+                tarjeta.className = 'card';
+                tarjeta.innerHTML = `
+                    <div class="card-header">
+                        <div>
+                            <div class="filename">📄 ${idea.archivo}</div>
+                            <div class="date">🕒 ${idea.fecha} ${!idea.revisado ? '<span style="color:#d29922; font-weight:bold;">(Requiere traducción)</span>' : ''}</div>
+                        </div>
+                        <div class="${claseBadge}">${idea.categoria || 'Deuda Técnica'}</div>
+                    </div>
+                    
+                    <div class="estado-bar" id="bar-${idea.id}">
+                        <button class="btn-estado ${estadoActual === 'pendiente' ? 'activo' : ''}" data-estado="pendiente" onclick="cambiarEstado('${idea.id}', 'pendiente', this)">🔵 Pendiente</button>
+                        <button class="btn-estado ${estadoActual === 'en proceso' ? 'activo' : ''}" data-estado="en proceso" onclick="cambiarEstado('${idea.id}', 'en proceso', this)">🟡 En Proceso</button>
+                        <button class="btn-estado ${estadoActual === 'implementado' ? 'activo' : ''}" data-estado="implementado" onclick="cambiarEstado('${idea.id}', 'implementado', this)">🟢 Implementado</button>
+                        <button class="btn-estado ${estadoActual === 'descartado' ? 'activo' : ''}" data-estado="descartado" onclick="cambiarEstado('${idea.id}', 'descartado', this)">🔴 Descartado</button>
+                    </div>
+
+                    <div class="analysis">${idea.analisis}</div>
+                    
+                    <button class="btn-copy" onclick="copiarPromptMagico(this, '${idea.id}')">
+                        📋 Copiar Súper-Prompt para Gemini
+                    </button>
+                `;
+                contenedor.appendChild(tarjeta);
+            });
+        }
+
+        async function cambiarEstado(id, nuevoEstado, botonClickeado) {
+            const respuesta = await fetch('/api/ideas/estado', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id, nuevoEstado: nuevoEstado })
+            });
+
+            if(respuesta.ok) {
+                const barra = document.getElementById('bar-' + id);
+                const botones = barra.querySelectorAll('.btn-estado');
+                botones.forEach(btn => btn.classList.remove('activo'));
+                botonClickeado.classList.add('activo');
+            } else {
+                alert("Error al guardar el estado.");
+            }
+        }
+
+        function copiarPromptMagico(btn, id) {
+            // Buscamos el texto exacto en nuestra memoria global
+            const ideaEncontrada = ideasGlobales.find(i => i.id === id);
+            if(ideaEncontrada) {
+                navigator.clipboard.writeText(ideaEncontrada.analisis);
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '✅ ¡Copiado de forma segura!';
+                btn.style.backgroundColor = '#1f6feb';
+                setTimeout(() => { 
+                    btn.innerHTML = originalText; 
+                    btn.style.backgroundColor = '#238636'; 
+                }, 2000);
+            }
+        }
+
+        cargarIdeas();
+    </script>
+</body>
+</html>
