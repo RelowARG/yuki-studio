@@ -7,14 +7,12 @@ const { pensar } = require('./yuki_motor');
 const { guardarIdea, obtenerIdeas } = require('./yuki_memoria');
 const { intentarRepararMente } = require('./yuki_reparador');
 
-// VALIDACIÓN BLINDADA: Si el SO es Linux (Docker), fuerza la ruta de los volúmenes, sino usa Windows.
 const DIRECTORIO_RAIZ = os.platform() === 'linux' ? '/gestionia' : 'E:\\Gestionia';
-
-// IGNORAMOS LAS CARPETAS PROBLEMÁTICAS DE CHROMIUM / WHATSAPP Y CACHÉS
 const CARPETAS_IGNORADAS = ['node_modules', 'out', '.git', 'build', '.wwebjs_auth', '.wwebjs_cache'];
-const EXTENSIONES_PERMITIDAS = ['.js', '.jsx', '.json', '.bat', '.env', '.yml', '.yaml'];
+// Quitamos .json para que deje de inventar bugs en archivos de datos como procesados.json
+const EXTENSIONES_PERMITIDAS = ['.js', '.jsx']; 
 
-// 1. GENERADOR DE MAPA DE PROYECTO (Para darle visión global a Yuki)
+// 1. GENERADOR DE MAPA DE PROYECTO
 function generarEstructuraProyecto(dir, prefix = '') {
     let estructura = '';
     try {
@@ -22,8 +20,6 @@ function generarEstructuraProyecto(dir, prefix = '') {
         items.forEach(item => {
             if (CARPETAS_IGNORADAS.includes(item)) return;
             const ruta = path.join(dir, item);
-            
-            // PROGRAMACIÓN DEFENSIVA: Evitamos que archivos temporales o rotos crasheen el escaneo
             try {
                 const stats = fs.statSync(ruta);
                 if (stats.isDirectory()) {
@@ -33,22 +29,17 @@ function generarEstructuraProyecto(dir, prefix = '') {
                     const ext = path.extname(item);
                     if (EXTENSIONES_PERMITIDAS.includes(ext)) estructura += `${prefix}📄 ${item}\n`;
                 }
-            } catch (statError) {
-                // Ignoramos silenciosamente enlaces simbólicos rotos o archivos fantasma
-            }
+            } catch (statError) {}
         });
-    } catch (dirError) {
-        // Ignoramos directorios sin permisos
-    }
+    } catch (dirError) {}
     return estructura;
 }
 
-// 2. FUNCIÓN DE VISIÓN GLOBAL (Analiza el proyecto entero)
+// 2. FUNCIÓN DE VISIÓN GLOBAL
 async function auditarArquitecturaGlobal() {
     console.log("🔭 [Yuki Visionaria] Analizando el mapa completo del proyecto...");
     const estructura = generarEstructuraProyecto(DIRECTORIO_RAIZ);
     
-    // Leemos archivos clave para darle contexto de negocio
     let contextoClave = "";
     ['package.json', 'docker-compose.yml', 'server.js'].forEach(file => {
         const p = path.join(DIRECTORIO_RAIZ, file);
@@ -57,7 +48,7 @@ async function auditarArquitecturaGlobal() {
 
     const promptGlobal = `
         Sos Yuki, Directora de Producto y Arquitecta Senior. 
-        NO estás analizando un archivo suelto. Estás analizando el PROYECTO ENTERO.
+        Estás analizando el PROYECTO ENTERO para proponer una mejora a nivel macro.
 
         ESTRUCTURA DEL PROYECTO:
         ${estructura}
@@ -66,31 +57,38 @@ async function auditarArquitecturaGlobal() {
         ${contextoClave}
 
         TAREA DE NEGOCIO:
-        Basándote en lo que ves (es un software de gestión con facturación, stock y auditoría por IA), 
-        proponé una NUEVA FUNCIÓN MACRO o un MÓDULO ENTERO que falte para que este sistema sea un SaaS 
-        que se pueda vender a miles de empresas o que le ahorre días de trabajo a un contador.
-
-        REGLAS:
-        1. Tu respuesta debe empezar con: [CATEGORIA: Nueva Función]
-        2. Enfócate en escalabilidad, monetización e integración sistémica.
-        3. Escribe un Súper-Prompt para Gemini que describa cómo programar este nuevo módulo desde cero.
+        Basándote en lo que ves, proponé una NUEVA FUNCIÓN MACRO o un MÓDULO ENTERO que falte.
+        
+        REGLAS ESTRICTAS:
+        1. Tu respuesta DEBE empezar con esta etiqueta exacta: [TITULO: Nombre Corto y Comercial del Módulo]
+        2. En la siguiente línea, escribe: [CATEGORIA: Nueva Función]
+        3. Escribe un Súper-Prompt detallado para que un programador construya esto desde cero.
     `;
 
     const propuesta = await pensar(promptGlobal, "Arquitectura_Global");
+    
     if (propuesta !== "ERROR_CLUSTER_CAIDO") {
-        guardarIdea("PROYECTO_COMPLETO", "Nueva Función", propuesta);
+        // Extraemos el título que inventó la IA usando una expresión regular
+        const matchTitulo = propuesta.match(/\[TITULO:\s*(.*?)\]/i);
+        const tituloModulo = matchTitulo ? matchTitulo[1].trim() : "Módulo Estratégico (Sin Nombre)";
+        
+        // Limpiamos el texto para que las etiquetas no ensucien la descripción en la interfaz
+        const descripcionLimpia = propuesta
+            .replace(/\[TITULO:.*?\]/i, '')
+            .replace(/\[CATEGORIA:.*?\]/i, '')
+            .trim();
+
+        // Guardamos la idea usando el título dinámico en lugar de "PROYECTO_COMPLETO"
+        guardarIdea(tituloModulo, "Nueva Función", descripcionLimpia);
     }
 }
 
-// --- Resto de funciones de filtrado y escaneo ---
-
+// 3. OBTENER ARCHIVOS
 function obtenerArchivosRecursivo(directorio, archivosLista = []) {
     try {
         const items = fs.readdirSync(directorio);
         for (const item of items) {
             const rutaCompleta = path.join(directorio, item);
-            
-            // PROGRAMACIÓN DEFENSIVA: Blindaje extra
             try {
                 if (fs.statSync(rutaCompleta).isDirectory()) {
                     if (!CARPETAS_IGNORADAS.includes(item)) obtenerArchivosRecursivo(rutaCompleta, archivosLista);
@@ -98,65 +96,93 @@ function obtenerArchivosRecursivo(directorio, archivosLista = []) {
                     const ext = path.extname(item).toLowerCase();
                     if (EXTENSIONES_PERMITIDAS.includes(ext)) archivosLista.push(rutaCompleta);
                 }
-            } catch (statErr) {
-                // Se ignora el archivo inaccesible
-            }
+            } catch (statErr) {}
         }
-    } catch (e) {
-        // Se ignora el directorio inaccesible
-    }
+    } catch (e) {}
     return archivosLista;
 }
 
-function filtrarArchivosDisponibles(todosLosArchivos, modo) {
+// 4. FILTRAR ARCHIVOS
+function filtrarArchivosDisponibles(todosLosArchivos) {
     const ideas = obtenerIdeas();
     return todosLosArchivos.filter(archivoRuta => {
         const nombreArchivo = path.basename(archivoRuta);
         const ideasDelArchivo = ideas.filter(idea => idea.archivo === nombreArchivo);
-        const tienePendiente = ideasDelArchivo.some(i => (i.estado === 'pendiente' || i.estado === 'en proceso') && (modo === 'tecnico' ? i.categoria !== 'Nueva Función' : i.categoria === 'Nueva Función'));
+        // Si el archivo ya tiene ideas pendientes o en proceso, lo saltamos
+        const tienePendiente = ideasDelArchivo.some(i => i.estado === 'pendiente' || i.estado === 'en proceso');
         return !tienePendiente;
     });
 }
 
-async function auditarUnArchivo(archivoRuta, modo) {
+// 5. AUDITORÍA DE ARCHIVO INTELIGENTE
+async function auditarUnArchivo(archivoRuta) {
     const nombreArchivo = path.basename(archivoRuta);
     const codigo = fs.readFileSync(archivoRuta, 'utf-8');
     
+    // Si es Frontend (React), le sugerimos enfocarse más en UX.
+    const esFrontend = archivoRuta.includes('components') || archivoRuta.includes('pages') || archivoRuta.endsWith('.jsx');
+    
     const promptYuki = `
-        Sos Yuki, Tech Lead. Modo: ${modo.toUpperCase()}.
-        Archivo: ${nombreArchivo}
-        Contenido: ${codigo.substring(0, 5000)}
+        Sos Yuki, Arquitecta de Software Senior. Analiza el archivo: ${nombreArchivo}
+        Contenido: ${codigo.substring(0, 4500)}
 
-        Tarea: ${modo === 'tecnico' ? 'Busca 1 falla técnica, bug, o mejora de performance.' : 'Busca 1 mejora de UX o micro-interacción para este archivo.'}
-        Respuesta empieza con: [CATEGORIA: ${modo === 'tecnico' ? 'Crítico' : 'UX'}]
+        Tarea: Encuentra 1 sola mejora. 
+        ${esFrontend ? 'Al ser frontend, prioriza buscar mejoras de UX (interfaz, validaciones) o de Rendimiento (renders innecesarios).' : 'Prioriza detectar Deuda Técnica, Rendimiento o Bugs Críticos.'}
+
+        CATEGORÍAS DISPONIBLES (Elige la que mejor encaje):
+        [CATEGORIA: Crítico] - Vulnerabilidad o error que rompe la app.
+        [CATEGORIA: Deuda Técnica] - Código sucio, repetido o malas prácticas.
+        [CATEGORIA: Rendimiento] - Fugas de memoria, bucles lentos.
+        [CATEGORIA: UX] - Mejoras de interfaz de usuario.
+
+        REGLA: Tu respuesta DEBE empezar con la etiqueta de la categoría que elegiste.
     `;
 
     const propuesta = await pensar(promptYuki, nombreArchivo);
     if (propuesta !== "ERROR_CLUSTER_CAIDO") {
-        let cat = modo === 'tecnico' ? 'Deuda Técnica' : 'UX';
+        let cat = 'Deuda Técnica'; // Default
         if (propuesta.includes('[CATEGORIA: Crítico]')) cat = 'Crítico';
         if (propuesta.includes('[CATEGORIA: Rendimiento]')) cat = 'Rendimiento';
-        guardarIdea(nombreArchivo, cat, propuesta.replace(/\[CATEGORIA:.*?\]/i, ''));
+        if (propuesta.includes('[CATEGORIA: UX]')) cat = 'UX';
+        if (propuesta.includes('[CATEGORIA: Deuda Técnica]')) cat = 'Deuda Técnica';
+
+        guardarIdea(nombreArchivo, cat, propuesta.replace(/\[CATEGORIA:.*?\]/i, '').trim());
     }
 }
 
+// 6. FLUJO PRINCIPAL CON ESTADÍSTICAS (Lo que pediste)
 async function auditoriaIntensiva() {
-    console.log(`\n🚀 INICIANDO DOBLE BARRIDO + VISIÓN GLOBAL (Raíz: ${DIRECTORIO_RAIZ})`);
+    console.log(`\n==============================================`);
+    console.log(`🚀 INICIANDO BARRIDO YUKI (Raíz: ${DIRECTORIO_RAIZ})`);
     
-    // 1. Primero la visión de Directora de Producto (Nivel Macro)
     await auditarArquitecturaGlobal();
 
-    // 2. Luego los barridos técnicos (Nivel Micro)
     let todos = obtenerArchivosRecursivo(DIRECTORIO_RAIZ);
+    let validos = filtrarArchivosDisponibles(todos);
     
-    console.log("🛠️ Iniciando revisión técnica...");
-    let validos = filtrarArchivosDisponibles(todos, 'tecnico');
-    for (let f of validos.slice(0, 4)) { // Hacemos un lote pequeño para no saturar
-        await auditarUnArchivo(f, 'tecnico');
+    // ESTADÍSTICAS EN CONSOLA
+    console.log(`\n📊 [Progreso de Auditoría]`);
+    console.log(`   📂 Archivos de código totales: ${todos.length}`);
+    console.log(`   ⏳ Archivos libres (pendientes de auditar): ${validos.length}`);
+    console.log(`   ✅ Archivos procesados/ocupados: ${todos.length - validos.length}`);
+    
+    console.log("\n🛠️ Iniciando revisión profunda...");
+    const limite = Math.min(4, validos.length);
+    for (let i = 0; i < limite; i++) {
+        console.log(`   👉 Analizando [${i+1}/${limite}] del lote actual: ${path.basename(validos[i])}`);
+        await auditarUnArchivo(validos[i]);
     }
 
-    console.log("🔍 Revisando reparaciones...");
-    await intentarRepararMente();
+    // ESTADÍSTICAS DE REPARACIÓN
+    const ideas = obtenerIdeas();
+    const pendientesDeReparar = ideas.filter(i => !i.revisado).length;
+    console.log(`\n🔧 [Progreso de Reparación]`);
+    console.log(`   🧩 Tarjetas en cola esperando limpieza: ${pendientesDeReparar}`);
+    
+    if (pendientesDeReparar > 0) {
+        await intentarRepararMente();
+    }
+    console.log(`==============================================\n`);
 }
 
 function iniciarPiloto() {
